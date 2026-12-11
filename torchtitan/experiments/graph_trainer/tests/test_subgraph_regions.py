@@ -127,18 +127,47 @@ class TestSubgraphRegions(TestCase):
 
         invoke_nodes = _invoke_subgraph_nodes(gm)
         self.assertEqual(len(invoke_nodes), 1)
-        nested_config = invoke_nodes[0].meta["custom"]["nested_region_config"]
+        region = getattr(gm, invoke_nodes[0].args[0].target)
         self.assertEqual(
-            nested_config.inductor_config_patches,
-            {
-                "reorder_for_locality": False,
-                "reorder_for_peak_memory": False,
-                "reorder_for_compute_comm_overlap": False,
-                "fusion_memory_timeline_peak_allowed_increase_mb": None,
-                "aten_distributed_optimizations.enable_simple_overlap": False,
-                "aten_distributed_optimizations.enable_overlap_scheduling": False,
-            },
+            len(
+                region.graph.find_nodes(
+                    op="call_function", target=torch.ops.higher_order.cond
+                )
+            ),
+            1,
         )
+        self.assertEqual(gm(pred, x), f(pred, x))
+
+    def test_default_leaves_higher_order_operator_outside_region(self):
+        def true_fn(x):
+            return x.sin()
+
+        def false_fn(x):
+            return x.cos()
+
+        def f(pred, x):
+            with subgraph("unordered"):
+                x = x + 1
+                x = torch.cond(pred, true_fn, false_fn, (x,))
+                return x * 2
+
+        pred = torch.tensor(True)
+        x = torch.randn(4)
+        with preserve_node_meta():
+            gm = make_fx(f)(pred, x)
+
+        apply_subgraph_region_annotations_pass(gm)
+
+        cond_target = torch.ops.higher_order.cond
+        self.assertEqual(
+            len(gm.graph.find_nodes(op="call_function", target=cond_target)), 1
+        )
+        for invoke_node in _invoke_subgraph_nodes(gm):
+            region = getattr(gm, invoke_node.args[0].target)
+            self.assertEqual(
+                len(region.graph.find_nodes(op="call_function", target=cond_target)),
+                0,
+            )
         self.assertEqual(gm(pred, x), f(pred, x))
 
     def test_structurally_identical_subgraph_regions_reuse_submodule(self):

@@ -52,6 +52,12 @@ def subgraph(
     annotated segment. Forward and backward segments become separate subgraphs
     with the same ``name`` and optional ``role``. Each outlined subgraph is an
     Inductor fusion and buffer-reuse boundary.
+
+    ``preserve_order=True`` keeps annotated higher-order operators other than
+    ``invoke_subgraph``, such as ``torch.cond``, inside the outlined region. By
+    default they stay outside the region, which splits it into separate
+    contiguous segments. It does not change how Inductor schedules the
+    region's nodes.
     """
     if name is None:
         return nullcontext()
@@ -527,29 +533,11 @@ def _record_subgraph_region(
     region: str,
     region_id: str,
     region_role: str,
-    preserve_order: bool,
 ) -> None:
     region_node.meta[SUBGRAPH_REGION] = region
     custom = region_node.meta.setdefault("custom", {})
     custom["subgraph_region_id"] = region_id
     custom["subgraph_region_role"] = region_role
-    nested_config = None
-    if preserve_order:
-        from torch._higher_order_ops.invoke_subgraph import NestedCompileRegionOptions
-
-        nested_config = NestedCompileRegionOptions(
-            inductor_config_patches={
-                "reorder_for_locality": False,
-                "reorder_for_peak_memory": False,
-                "reorder_for_compute_comm_overlap": False,
-                # Without a later scheduling pass, pre-fusion lifetime metadata
-                # would be stale after fusion.
-                "fusion_memory_timeline_peak_allowed_increase_mb": None,
-                "aten_distributed_optimizations.enable_simple_overlap": False,
-                "aten_distributed_optimizations.enable_overlap_scheduling": False,
-            }
-        )
-        custom["nested_region_config"] = nested_config
     get_subgraph = region_node.args[0]
     if not (
         isinstance(get_subgraph, Node)
@@ -566,8 +554,6 @@ def _record_subgraph_region(
             submod.meta["custom"] = submod_custom
         submod_custom["subgraph_region_id"] = region_id
         submod_custom["subgraph_region_role"] = region_role
-        if nested_config is not None:
-            submod.meta["nested_region_config"] = nested_config
 
 
 def apply_subgraph_region_annotations_pass(
@@ -600,7 +586,6 @@ def apply_subgraph_region_annotations_pass(
                 region,
                 region_id,
                 region_role,
-                preserve_order,
             )
             attr_node = region_node.args[0]
             if (
