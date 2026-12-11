@@ -248,8 +248,9 @@ with a suggested one-liner to add to the appropriate workflow.
   tests in `torchtitan/experiments/graph_trainer/tests/test_passes.py`?
 - Are there new code paths added to graph_trainer files that have no test
   exercising them? Check recent commits for untested additions.
-- Are there model configs registered in graph_trainer's `config_registry.py`
-  files that no test or integration test uses?
+- Are there recipes in `torchtitan_recipes/graph_trainer/` or
+  `torchtitan_recipes/tests/graph_trainer/` that no test or integration test
+  uses?
 
 Output: a list of specific coverage gaps with suggested test descriptions.
 

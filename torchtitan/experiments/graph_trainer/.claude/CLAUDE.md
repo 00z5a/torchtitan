@@ -104,21 +104,23 @@ subclassing.
 
 ### Local development (debug models, 8 GPUs)
 
-**Run all commands from the repo root.** Use the root `./run_train.sh` with
-`MODULE=graph_trainer.llama3` (or `.deepseek_v3`, `.qwen3`). The 8B/16B configs
-use `hf_assets_path` relative to the repo root.
+**Run all commands from the repo root.** Use the root `./run_train.sh` with a
+fully qualified recipe module: `torchtitan_recipes.tests.graph_trainer.<model>`
+for debug models and `torchtitan_recipes.graph_trainer.<model>` for the verified
+recipes, where `<model>` is `llama3`, `deepseek_v3`, or `qwen3`. The 8B/16B
+configs use `hf_assets_path` relative to the repo root.
 
 For CooR precompile workflows that need `--virtual-local-rank`, use
 `torchtitan/experiments/graph_trainer/run_train_precompile.sh` instead.
 
 ```bash
 # Llama3 using the topology defined by the recipe
-NGPU=8 MODULE=graph_trainer.llama3 CONFIG=graph_trainer_llama3_debugmodel \
-    ./run_train.sh
+NGPU=8 MODULE=torchtitan_recipes.tests.graph_trainer.llama3 \
+    CONFIG=graph_trainer_llama3_debugmodel ./run_train.sh
 
 # DeepSeek-v3 using the topology defined by the recipe (requires H100)
-NGPU=8 MODULE=graph_trainer.deepseek_v3 CONFIG=graph_trainer_deepseek_v3_debugmodel \
-    ./run_train.sh
+NGPU=8 MODULE=torchtitan_recipes.tests.graph_trainer.deepseek_v3 \
+    CONFIG=graph_trainer_deepseek_v3_debugmodel ./run_train.sh
 ```
 
 For a different topology, add a derived Python recipe and update its
@@ -146,7 +148,8 @@ summaries are logged, and before/after graphs are dumped to tlparse. Run with
 `TORCH_TRACE` and use `tlparse` to inspect the graphs in the browser.
 
 ```bash
-TORCH_TRACE=/tmp/trace NGPU=8 MODULE=graph_trainer.llama3 CONFIG=graph_trainer_llama3_8b ./run_train.sh
+TORCH_TRACE=/tmp/trace NGPU=8 MODULE=torchtitan_recipes.graph_trainer.llama3 \
+    CONFIG=graph_trainer_llama3_8b ./run_train.sh
 ```
 
 ### Dumping Graph Modules for Debugging
@@ -228,8 +231,8 @@ logging controls:
 
 ```bash
 # Llama3 8B GraphRuntime (8xH100, FSDP+TP, 20 steps)
-NGPU=8 MODULE=graph_trainer.llama3 CONFIG=graph_trainer_llama3_8b_autoresearch \
-    ./run_train.sh
+NGPU=8 MODULE=torchtitan_recipes.graph_trainer.llama3 \
+    CONFIG=graph_trainer_llama3_8b_autoresearch ./run_train.sh
 
 # A DeepSeek-v3 benchmark should use a derived recipe with the corresponding
 # parallelism and logging fields set in Python.
